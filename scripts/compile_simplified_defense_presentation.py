@@ -36,7 +36,7 @@ CREST_PATH = DOCS_DIR / "figures" / "unizulu_official_crest.jpg"
 if not CREST_PATH.exists():
     CREST_PATH = DOCS_DIR / "figures" / "unizulu_crest.png"
 
-TOTAL_SLIDES = 22
+TOTAL_SLIDES = 25
 
 # Top-right header badges mapped cleanly to the Dissertation Table of Contents
 SLIDE_TOC_BADGES = {
@@ -45,23 +45,26 @@ SLIDE_TOC_BADGES = {
     3: "CHAPTER 1 (SEC. 1.1–1.2) • OVERVIEW & BACKGROUND OF STUDY",
     4: "CHAPTER 1 (SEC. 1.3) • PROBLEM STATEMENT (4 GAPS)",
     5: "CHAPTER 1 (SEC. 1.4–1.6) • GOAL, 7 OBJECTIVES & SIGNIFICANCE",
-    6: "CHAPTER 2 (SEC. 2.1–2.2) • SDN FOUNDATIONS & WHY CPP IS HARD",
-    7: "CHAPTER 2 (SEC. 2.3–2.6) • SOLUTION FAMILIES & N−1 SURVIVABILITY",
-    8: "CHAPTER 2 (SEC. 2.7, TABLE 2.1) • LITERATURE SYNTHESIS (2021–2026)",
-    9: "CHAPTER 3 (SEC. 3.1, FIG. 3.1) • RESEARCH DESIGN & HYPOTHESES",
-    10: "CHAPTER 3 (SEC. 3.2, TABLE 3.1) • 6 TESTED NETWORK TOPOLOGIES",
-    11: "CHAPTER 3 (SEC. 3.3, FIG. 3.2) • 5 ALGORITHMS & SYSTEM DESIGN",
-    12: "CHAPTER 3 (SEC. 3.4–3.6) • EMULATION, METRICS & FAIRNESS CONTROLS",
-    13: "CHAPTER 4 (SEC. 4.1.1, FIG. 4.1) • DOES THE AI ACTUALLY LEARN?",
-    14: "CHAPTER 4 (SEC. 4.1.2, FIG. 4.2 & TABLE 4.1) • 10-RUN STABILITY AUDIT",
-    15: "CHAPTER 4 (SEC. 4.1.3, FIG. 4.3) • HUB-AND-SPOKE RESULTS (BA)",
-    16: "CHAPTER 4 (SEC. 4.1.3, FIG. 4.4) • GEOGRAPHIC MESH RESULTS (WAXMAN)",
-    17: "CHAPTER 4 (SEC. 4.1.4, FIG. 4.5 & ANOVA) • 300-RUN PROOF & 3D PARETO",
-    18: "CHAPTER 4 (SEC. 4.1.5, TABLES 4.5–4.6) • REAL MININET EMULATION TEST",
-    19: "CHAPTER 4 (SEC. 4.1.6, TABLE 4.6B) • DYNAMIC LINK-CHURN BENCHMARK",
-    20: "CHAPTER 4 (SEC. 4.2, FIG. 4.6 & TABLE 4.7) • DECISION GUIDE (N ≤ 50)",
-    21: "CH. 4 (SEC. 4.3) & CH. 5 (SEC. 5.1–5.4) • LIMITATIONS & CONCLUSIONS",
-    22: "REFERENCES, APPENDICES A–C & SATNAC 2026 DISSEMINATION (pp. 40–48)",
+    6: "CHAPTER 1 (SEC. 1.4) • RESEARCH QUESTIONS, OBJECTIVES & HYPOTHESES",
+    7: "CHAPTER 2 (SEC. 2.1–2.2) • SDN FOUNDATIONS & WHY CPP IS HARD",
+    8: "CHAPTER 2 (SEC. 2.3–2.6) • SOLUTION FAMILIES & N−1 SURVIVABILITY",
+    9: "CHAPTER 2 (SEC. 2.7, TABLE 2.1) • LITERATURE SYNTHESIS (2021–2026)",
+    10: "CHAPTER 3 (SEC. 3.1, FIG. 3.1) • RESEARCH DESIGN & HYPOTHESES",
+    11: "CHAPTER 3 (SEC. 3.2, TABLE 3.1) • 6 TESTED NETWORK TOPOLOGIES",
+    12: "CHAPTER 3 (SEC. 3.3, FIG. 3.2) • 5 ALGORITHMS & SYSTEM DESIGN",
+    13: "CHAPTER 3 (SEC. 3.3, TABLE 3.2) • HOW THE AI (DQN) IS CONFIGURED",
+    14: "CHAPTER 3 (SEC. 3.4–3.6) • EMULATION, METRICS & FAIRNESS CONTROLS",
+    15: "CHAPTER 4 (SEC. 4.1.1, FIG. 4.1) • DOES THE AI ACTUALLY LEARN?",
+    16: "CHAPTER 4 (SEC. 4.1.2, FIG. 4.2 & TABLE 4.1) • 10-RUN STABILITY AUDIT",
+    17: "CHAPTER 4 (SEC. 4.1.3, FIG. 4.3) • HUB-AND-SPOKE RESULTS (BA)",
+    18: "CHAPTER 4 (SEC. 4.1.3, FIG. 4.4) • GEOGRAPHIC MESH RESULTS (WAXMAN)",
+    19: "CHAPTER 4 (SEC. 4.1.4, FIG. 4.5 & ANOVA) • 300-RUN PROOF & 3D PARETO",
+    20: "CHAPTER 4 (SEC. 4.1.5, TABLES 4.5–4.6) • REAL MININET EMULATION TEST",
+    21: "CHAPTER 4 (SEC. 4.1.6, TABLE 4.6B) • DYNAMIC LINK-CHURN BENCHMARK",
+    22: "CHAPTER 4 (SEC. 4.2, FIG. 4.6 & TABLE 4.7) • DECISION GUIDE (N ≤ 50)",
+    23: "CH. 4 (SEC. 4.3) & CH. 5 (SEC. 5.1–5.4) • LIMITATIONS & CONCLUSIONS",
+    24: "REFERENCES, APPENDICES A–C & SATNAC 2026 DISSEMINATION (pp. 40–48)",
+    25: "THANK YOU • LIVE INTERACTIVE DEMONSTRATION & Q&A",
 }
 
 SLIDE_1_SPEAKER_NOTES = (
@@ -140,7 +143,22 @@ In Section 1.3 of Chapter 1, we identified four major blind spots in existing re
 Section 1.4 defines our main goal and seven specific objectives. To keep them easy to follow, our seven objectives fall into three clear stages. First, Stage A—Objectives 1 and 2: build a clean, automated Python pipeline and implement all five algorithms under the exact same rules. Second, Stage B—Objectives 3, 4, and 5: verify that our Deep Q-Network actually learns steadily across 10 independent runs, run a balanced 300-experiment comparison across different network shapes, and map the 3D trade-offs between speed, reliability, and compute time. Third, Stage C—Objectives 6 and 7: double-check our rankings inside a live Mininet OpenFlow emulator, measure dynamic link failures, and turn everything into a clear decision chart for network engineers up to 50 switches.
 :::
 
-# Slide 6: Chapter 2 — How SDN Works & Why Placement Is Hard
+# Slide 6: Chapter 1 — Questions, Objectives & Hypotheses
+
+- **Main Aim (Sec. 1.4.1)**: Fairly benchmark AI (DQN) vs. classic methods across **Speed**, **1-Link Safety**, & **Compute Time** (N ≤ 50).
+- **Direct 1-to-1 Alignment Across the Study**:
+
+| Research Question | Linked Objectives | Hypothesis & Verdict |
+| :--- | :--- | :--- |
+| **RQ1**: Does AI beat heuristics on static maps? | Obj. 1–4 (300-Run ANOVA) | Tests **H_01** (`p = 0.68` → No!) |
+| **RQ2**: Is AI training (`11–21 s`) worth it? | Obj. 5 (2D/3D Pareto) | Confirms **H_11** (Heuristics win) |
+| **RQ3**: When links fail (`churn`), when does AI pay off? | Obj. 6–7 (1,000-State Churn) | Break-even at **59–208 shifts** |
+
+::: notes
+Slide 6 ties our Aim, Research Questions, Objectives, and Hypotheses into one clear chain. Our central research questions ask: first, does AI actually beat classic heuristics on static maps; second, is AI's 11-to-21-second training cost justified when classic rules finish in milliseconds; and third, if links keep failing repeatedly, when does pre-trained AI finally pay off? Each question maps directly to our 7 Objectives and tests our two formal hypotheses—H01 and H11—giving us a complete, logically aligned research design.
+:::
+
+# Slide 7: Chapter 2 — How SDN Works & Why Placement Is Hard
 
 - **Three Layers of an SDN Network (Sec. 2.1)**:
   - **1. Data Plane**: Switches forwarding packets fast (`Open vSwitch`).
@@ -155,7 +173,7 @@ Section 1.4 defines our main goal and seven specific objectives. To keep them ea
 Turning to Chapter 2, Section 2.1 explains how SDN splits a network into three layers: the Data Plane where switches move packets, the Control Plane where controllers act as the central brains, and the Application Plane for network policies. Whenever a switch gets a new type of traffic, it sends a 'Packet-In' request to its controller and waits for instructions. Now, Section 2.2 explains why placing those controllers is mathematically hard—in computer science, it is NP-hard. On a 20-node network with 3 controllers, there are 1,140 combinations. Jump to 50 nodes and 5 controllers, and there are over 2.1 million combinations! Because brute-force checking doesn't scale, engineers rely on smart algorithms to optimize either average delay or worst-case delay.
 :::
 
-# Slide 7: Chapter 2 — The 3 Algorithm Families & Link-Cut Safety
+# Slide 8: Chapter 2 — The 3 Algorithm Families & Link-Cut Safety
 
 - **Three Ways Researchers Solve Placement (Sec. 2.3–2.5)**:
   - **1. Classic Heuristics**: Fast step-by-step rules—**Greedy K-Center** (picks far-apart hubs) & **Spatial K-Means** (groups nearby switches into clusters).
@@ -169,7 +187,7 @@ Turning to Chapter 2, Section 2.1 explains how SDN splits a network into three l
 Sections 2.3 through 2.6 review the three families of placement algorithms. First are classic heuristics: Greedy K-Center spreads controllers far apart to protect edge switches, while Spatial K-Means clusters nearby cities together, just like choosing regional warehouse hubs. Second is evolutionary search, specifically a Genetic Algorithm that tests a population of solutions and combines the best ones over generations. Third is Deep Reinforcement Learning—like Deep Q-Networks—which tries placements, gets a reward score, and updates neural weights over hundreds of episodes. Section 2.6 highlights a critical real-world check: single-link survivability. If a graph has 'bridge links'—meaning only one cable connects a branch of the network—cutting that one cable isolates those switches from their controller.
 :::
 
-# Slide 8: Chapter 2 — What Was Missing (2021–2026 Literature Gap)
+# Slide 9: Chapter 2 — What Was Missing (2021–2026 Literature Gap)
 
 | Study (2021–2026) | Method | Speed? | 1-Link Cut? | Split Train/Run? | Mininet? |
 | :--- | :--- | :---: | :---: | :---: | :---: |
@@ -185,7 +203,7 @@ Sections 2.3 through 2.6 review the three families of placement algorithms. Firs
 Section 2.7 summarizes 2021-to-2026 studies in Table 2.1. Look how easy this is to read: prior studies each looked at one or two pieces of the puzzle. Classical works like Mohanty (2021) checked speed, and Wang and Chen (2021) checked link failures. Newer AI papers like Benoudifa (2023), Kurra (2025), and Farahi (2026) focused on neural networks—but NOT A SINGLE ONE cleanly separated offline training time from online inference speed, while also testing single-link survivability and real 5-way Mininet emulation together. Our study fills all four columns at once.
 :::
 
-# Slide 9: Chapter 3 — Our Study Design & Two Clear Hypotheses
+# Slide 10: Chapter 3 — Our Study Design & Two Clear Hypotheses
 
 ::::: columns
 ::: {.column width="48%"}
@@ -205,7 +223,7 @@ Section 2.7 summarizes 2021-to-2026 studies in Table 2.1. Look how easy this is 
 Moving to Chapter 3, Figure 3.1 shows our research workflow. In the top-right box, our testbed loops through real and synthetic networks for 2, 3, and 5 controllers—with built-in CPU thermal cooldown pauses so hardware heat never distorts timing measurements. Notice the badge at the top: 'No cross-seeding.' That means we never feed classic answers to the AI as a cheat sheet; the AI learns completely from scratch on the green track while classic heuristics run cleanly on the blue track. Both tracks feed into Phase 3 statistics and Phase 4 recommendations at the bottom. We tested two simple hypotheses: first, whether AI beats heuristics at all; and second, whether AI's training time makes it less practical on static networks.
 :::
 
-# Slide 10: Chapter 3 — The 6 Networks We Tested (Table 3.1)
+# Slide 11: Chapter 3 — The 6 Networks We Tested (Table 3.1)
 
 - **Why Test Both Shapes?** Real WANs look either like **airline hub-and-spoke maps (BA)** or **flat city road grids (Waxman)**—and algorithms behave very differently on each!
 
@@ -220,7 +238,7 @@ Moving to Chapter 3, Figure 3.1 shows our research workflow. In the top-right bo
 Section 3.2 describes the six networks we tested in Table 3.1. First, we included two real-world wide-area backbones: Internet2, a sparser US research network, and ATT-MPLS, a tightly meshed commercial carrier network with plenty of alternate routes. Then, to test scale safely, we generated two synthetic network families at both 20 and 50 nodes. Barabási-Albert—or BA—creates 'hub-and-spoke' networks just like major airlines, where a few busy hubs connect everyone. Waxman creates flat geographic meshes like city roads, where switches connect mostly to nearby neighbors. Testing both shapes is crucial because what works on a hub-and-spoke network can struggle on a flat geographic map.
 :::
 
-# Slide 11: Chapter 3 — Meet the 5 Algorithms & System Design
+# Slide 12: Chapter 3 — Meet the 5 Algorithms & System Design
 
 ::::: columns
 ::: {.column width="50%"}
@@ -240,7 +258,25 @@ Section 3.2 describes the six networks we tested in Table 3.1. First, we include
 Section 3.3 and Figure 3.2 show our system architecture and the five algorithms we built inside one unified Python codebase. First is Random, which simply guesses locations to give us a baseline floor. Second is Greedy K-Center, which spreads controllers as far apart as possible so no edge switch is left stranded. Third is Spatial K-Means, which splits the map into balanced regions and picks the center node of each zone. Fourth is our Genetic Algorithm, which evolves candidate placements over generations. Fifth is our Deep Q-Network—built in PyTorch using the exact 2026 AP-DQN neural architecture of Farahi et al., with two 64-neuron hidden layers and a composite reward scoring both speed and backup safety.
 :::
 
-# Slide 12: Chapter 3 — Fairness Controls, Caching & Ethics (Sec. 3.4–3.6)
+# Slide 13: Chapter 3 — How Our AI (DQN) Is Configured (Table 3.2)
+
+- **Fair Literature Match**: Built to match **Farahi et al. (2026)** so our AI comparison is 100% fair and reproducible.
+- **No Cherry-Picked Tuning**: Uses standard, stable deep reinforcement learning defaults across every run:
+
+| Setting | Configured Value | Plain-English Purpose |
+| :--- | :--- | :--- |
+| **Brain Size (Layers)** | `N → 64 → 64 → N` (ReLU) | Matches Farahi et al. (2026) neural size |
+| **Learning Speed** | `0.001` (Adam optimizer) | Smooth, steady step size for updates |
+| **Memory Buffer** | `10,000` moves (Batch `32`) | Remembers past trials to avoid forgetting |
+| **Explore vs. Exploit** | `100%` random → `5%` (`ε = 1.0 → 0.05`) | Explores early, then locks onto best spots |
+| **Target Stability** | Syncs every `100` steps (`γ = 0.99`) | Prevents training from oscillating |
+| **Training Budget** | `1,000` episodes per run | Full convergence horizon for every seed |
+
+::: notes
+Before we look at the test results, Slide 13 answers a common question: how did we configure the AI itself? Table 3.2 summarizes our Deep Q-Network settings in plain terms. Instead of inventing custom tricks, we matched the exact 2026 baseline from Farahi et al.: two 64-neuron hidden layers, a standard 0.001 Adam learning rate, a 10,000-step replay memory, and an exploration schedule that starts 100% random and gradually settles down to 5% exploration over 1,000 episodes. That ensures our head-to-head comparison against classic heuristics is completely fair and reproducible.
+:::
+
+# Slide 14: Chapter 3 — Fairness Controls, Caching & Ethics (Sec. 3.4–3.6)
 
 - **Three Exact Metrics Measured (Sec. 3.5)**:
   - **1. Speed**: Average delay L(P) in milliseconds (lower is better).
@@ -255,7 +291,7 @@ Section 3.3 and Figure 3.2 show our system architecture and the five algorithms 
 Sections 3.4 through 3.6 explain how we kept every test fair, fast, and scientifically rigorous. We scored every placement on three axes: delay speed, single-link failure survivability, and compute time—always separating offline training from online execution. For our main factorial test in Table 3.3, we ran 5 algorithms across 2 network types, 2 sizes, 3 controller budgets, and 5 random seeds, giving 300 controlled runs. Because checking every single-link cut across thousands of AI training episodes is computationally heavy, we engineered a SHA-256 topology cache that made training 46.4% faster while matching exact math to 9 decimal places. Finally, 22 automated unit tests verify our code, and everything uses public and synthetic graphs with zero human-subject risks.
 :::
 
-# Slide 13: Chapter 4 — Did Our AI Actually Learn? (1,000-Episode Proof)
+# Slide 15: Chapter 4 — Did Our AI Actually Learn? (1,000-Episode Proof)
 
 ::::: columns
 ::: {.column width="48%"}
@@ -275,7 +311,7 @@ Sections 3.4 through 3.6 explain how we kept every test fair, fast, and scientif
 Now we move into Chapter 4—our actual results! A fair question any examiner might ask is: 'If classic algorithms beat AI, did your AI actually learn properly?' Figure 4.1 proves that it did. Over 1,000 episodes on the Internet2 backbone, our PyTorch Deep Q-Network learns rapidly, stabilizing in about 20 episodes and climbing to a final average score of 13.2 out of 15, with a peak score of 14.6—giving 1.42 milliseconds delay and 100% single-link reachability. So the AI definitely learned! But look at the time cost: learning those 1,000 episodes took 21.26 seconds without caching—or 11.40 seconds with our SHA-256 cache—just so a single decision afterward could run in 0.029 milliseconds.
 :::
 
-# Slide 14: Chapter 4 — 10-Run AI Stability Check (No Cherry-Picking)
+# Slide 16: Chapter 4 — 10-Run AI Stability Check (No Cherry-Picking)
 
 ::::: columns
 ::: {.column width="48%"}
@@ -296,7 +332,7 @@ Now we move into Chapter 4—our actual results! A fair question any examiner mi
 In AI research, people sometimes cherry-pick one lucky random seed that looked good. To avoid that completely, Figure 4.2 and Table 4.1 audit our Deep Q-Network across 5 different random seeds on both Internet2 and ATT-MPLS—a total of 10,000 training episodes. Every single run converged smoothly with zero crashes or divergent behavior, scoring consistently around 14.2 on Internet2 and 14.85 on ATT-MPLS. That proves our AI setup is completely reliable and fair before we pit it against the classic algorithms.
 :::
 
-# Slide 15: Chapter 4 — Static Results: Hub-and-Spoke Maps (BA)
+# Slide 17: Chapter 4 — Static Results: Hub-and-Spoke Maps (BA)
 
 ::::: columns
 ::: {.column width="48%"}
@@ -315,7 +351,7 @@ In AI research, people sometimes cherry-pick one lucky random seed that looked g
 Now look at what happened when we tested static 'hub-and-spoke' Barabási-Albert networks in Table 4.2 and Figure 4.3. Two clear winners stood out. First, our Genetic Algorithm achieved the lowest average delay in all 6 out of 6 test cells, cutting latency by up to 39.3% compared to Random. Second, Greedy K-Center proved to be the superstar for instant speed: because BA networks have a few major central hubs, Greedy naturally grabs those hubs in under 0.21 milliseconds with zero training time! Meanwhile, Spatial K-Means occasionally stumbled when k=2 because flat 2D clusters miss how central hubs bridge across the graph. Importantly, because BA networks have redundant paths, every algorithm kept 100% reachability under single-link failures.
 :::
 
-# Slide 16: Chapter 4 — Static Results: Flat Geographic Maps (Waxman)
+# Slide 18: Chapter 4 — Static Results: Flat Geographic Maps (Waxman)
 
 ::::: columns
 ::: {.column width="48%"}
@@ -333,7 +369,7 @@ Now look at what happened when we tested static 'hub-and-spoke' Barabási-Albert
 On flat, geographic Waxman networks—shown in Table 4.3 and Figure 4.4—the story flips between our fast heuristics! Here, links connect nearby neighbors like streets on a map. Because distances match physical space, Spatial K-Means shines—coming within a hair of the Genetic Algorithm's delay in just 3 to 8 milliseconds! Once again, GA won lowest average latency across all 6 cells, cutting delay by up to 55.3% over Random. One huge practical finding on Waxman maps: unlike well-meshed backbones, Waxman graphs often have fragile 'bridge links' leading to outer nodes. When one of those bridge cables breaks, reachability drops from 100% down to between 94.5% and 98.8%—proving why single-link failure checks must never be ignored.
 :::
 
-# Slide 17: Chapter 4 — The Big Verdict: 300-Run Statistics & 3D Pareto
+# Slide 19: Chapter 4 — The Big Verdict: 300-Run Statistics & 3D Pareto
 
 ::::: columns
 ::: {.column width="52%"}
@@ -351,10 +387,10 @@ On flat, geographic Waxman networks—shown in Table 4.3 and Figure 4.4—the st
 :::::
 
 ::: notes
-Slide 17 brings all 300 synthetic runs together using formal statistics in Table 4.4b and our 3D trade-off chart in Figure 4.5. The Multi-Factor ANOVA confirms with over 99.99% confidence that algorithm choice, network topology, network size, and controller budget all strongly affect latency. Look at the crucial statistical test between Deep Q-Networks and simple K-Means on static maps: p = 0.68. In plain English, that means there is NO statistically significant difference in latency between our trained AI and simple K-Means! When you plot Speed, Reliability, and Total Compute Time together in 3D in Figure 4.5, classic heuristics and GA sit right at the front of the optimal frontier with zero training tax, leaving AI dominated on static networks—confirming our Alternative Hypothesis H11.
+Slide 19 brings all 300 synthetic runs together using formal statistics in Table 4.4b and our 3D trade-off chart in Figure 4.5. The Multi-Factor ANOVA confirms with over 99.99% confidence that algorithm choice, network topology, network size, and controller budget all strongly affect latency. Look at the crucial statistical test between Deep Q-Networks and simple K-Means on static maps: p = 0.68. In plain English, that means there is NO statistically significant difference in latency between our trained AI and simple K-Means! When you plot Speed, Reliability, and Total Compute Time together in 3D in Figure 4.5, classic heuristics and GA sit right at the front of the optimal frontier with zero training tax, leaving AI dominated on static networks—confirming our Alternative Hypothesis H11.
 :::
 
-# Slide 18: Chapter 4 — Real Linux Emulation Test (Mininet & OVS)
+# Slide 20: Chapter 4 — Real Linux Emulation Test (Mininet & OVS)
 
 - **Exact Match With Math (ρ = +1.00)**: Real OpenFlow switch ping times ranked all 5 algorithms in the **exact same order**!
 - **Why We Didn't Train AI Inside Mininet (Table 4.6 — "2-Second Gate Test")**: Cleaning OpenFlow bridges (`mn -c`) takes **1.99 s** per episode (**2.88 s total**)—training 1,000 episodes inside Mininet would waste **~48 minutes per run**!
@@ -371,7 +407,7 @@ Slide 17 brings all 300 synthetic runs together using formal statistics in Table
 Next, in Section 4.1.5, we tested whether our math rankings hold up in a real Linux network emulator using Mininet and Open vSwitch on Internet2. As Table 4.5 shows, the real round-trip ping times matched our Dijkstra rankings in exact order—a perfect +1.00 correlation! GA finished first at 2.72 milliseconds average RTT, Spatial K-Means came second at 2.85 milliseconds and achieved the lowest worst-case tail delay at 5.76 milliseconds, while both beat RL/DQN at 3.06 milliseconds. We also ran a '2-Second Gate Test' in Table 4.6 to explain why we trained the AI on graphs first instead of inside Mininet: tearing down Linux virtual switches after each episode took nearly 2 seconds—69% of the entire cycle! Training 1,000 episodes directly inside Mininet would spend 48 minutes per seed mostly restarting bridges instead of learning.
 :::
 
-# Slide 19: Chapter 4 — What If Links Keep Failing? (1,000-State Churn)
+# Slide 21: Chapter 4 — What If Links Keep Failing? (1,000-State Churn)
 
 - **1,000-State Dynamic Churn (Sec. 4.1.6, Table 4.6B)**: Cut & restored links **100 times in a row** across 5 seeds on `Internet2` & `ATT-MPLS` (k = 3).
 - **Important Caveat**: Even after breaking even on compute time, **GA** (`1.45–2.32 ms`) & **Greedy** (`0.05–0.07 ms/cut`) still beat DQN (`2.29–2.93 ms`) on post-failure delay!
@@ -385,7 +421,7 @@ Next, in Section 4.1.5, we tested whether our math rankings hold up in a real Li
 Section 4.1.6 asks the next natural question: what if the network isn't static—what if fiber links keep breaking and recovering over time? Table 4.6B reports our 1,000-state dynamic churn experiment across 100 sequential link cuts on Internet2 and ATT-MPLS. Here, we pre-trained our PyTorch DQN once and let it update placements via a single neural forward pass in just 0.021 to 0.026 milliseconds—without retraining—while GA and K-Means recomputed from scratch each time. Here is the exact break-even answer: AI finally pays back its training cost after 59 to 65 link changes compared to GA, and 146 to 208 changes compared to K-Means. However, notice two catches: Greedy K-Center is still fast at 0.05 milliseconds without any training, and because the basic DQN only looks at node degrees, GA still gives much lower latency after a failure.
 :::
 
-# Slide 20: Chapter 4 — Simple Decision Guide for Engineers (N ≤ 50)
+# Slide 22: Chapter 4 — Simple Decision Guide for Engineers (N ≤ 50)
 
 ::::: columns
 ::: {.column width="48%"}
@@ -404,7 +440,7 @@ Section 4.1.6 asks the next natural question: what if the network isn't static�
 Section 4.2 turns all our numbers into Figure 4.6 and Table 4.7: a simple four-rule decision guide for network engineers managing topologies up to 50 nodes. Rule 1: if your network is a stable flat geographic mesh, use Spatial K-Means for fast setup and the best worst-case tail delay. Rule 2: if your network is a stable hub-and-spoke core and you need an instant answer, use Greedy K-Center in under a quarter of a millisecond. Rule 3: if you are planning infrastructure offline and want the lowest possible average delay, run our Genetic Algorithm. Rule 4: save Deep Reinforcement Learning for high-churn networks that change topology more than 60 to 208 times without retraining—and even then, check if simple Greedy K-Center already satisfies your delay budget!
 :::
 
-# Slide 21: Chapters 4 & 5 — Limitations, Contributions & Future Work
+# Slide 23: Chapters 4 & 5 — Limitations, Contributions & Future Work
 
 - **Honest Scope & Limitations (Sec. 4.3)**:
   - Bounded to networks **N ≤ 50 switches**; fixed neural input size (`N → 64 → 64 → N`) cannot jump zero-shot to larger graphs.
@@ -419,7 +455,7 @@ Section 4.2 turns all our numbers into Figure 4.6 and Table 4.7: a simple four-r
 Wrapping up with Section 4.3 and Chapter 5: it is important to be transparent about our boundaries. All conclusions are strictly bounded to topologies up to 50 switches, single-link outages, and a fixed-size MLP neural architecture that cannot generalize zero-shot to a bigger graph without retraining. Even within those boundaries, our contributions are clear: we showed why separating training time from inference speed changes the verdict completely, proved how topology geometry picks the winning heuristic, and built a reproducible decision framework. For future Master's research in Section 5.4, the next logical step is replacing the fixed MLP with inductive Graph Neural Networks to scale to 100 or 500 switches with live traffic telemetry.
 :::
 
-# Slide 22: References, Appendices (A–C) & SATNAC 2026 Outputs
+# Slide 24: References, Appendices (A–C) & SATNAC 2026 Outputs
 
 - **Complete Dissertation Coverage Verified**:
   - **References (pp. 40–41)**: 100% current **2021–2026** peer-reviewed IEEE/SDN sources (Mohanty 2021; Wang & Chen 2021; Radam 2022; Benoudifa 2023; Yusuf 2023; Kurra 2025; Boudi 2026; Farahi 2026).
@@ -428,10 +464,21 @@ Wrapping up with Section 4.3 and Chapter 5: it is important to be transparent ab
   - **Appendix C (p. 48)**: Complete Python Mininet & Open vSwitch emulation source code.
 - **Dissemination Deliverables Produced**:
   - **SATNAC 2026 IEEE Conference Paper** (`SATNAC_RESEARCH_PAPER.pdf`) & **UNIZULU Research Poster**.
-- **Thank You! Questions Welcome from Prof. Mudali, Mr. Zwane & Panel.**
 
 ::: notes
-Finally, Slide 22 points to the supporting materials in the back of the signed dissertation: our fully updated 2021-to-2026 peer-reviewed reference list on pages 40 to 41, Appendix A with our exact software and seed manifest, Appendix B containing all 60 cells of raw benchmark numbers in Table B.1, and Appendix C with the Mininet emulation code. Beyond the dissertation itself, we also produced a 7-page IEEE conference paper targeting SATNAC 2026 and an official UNIZULU Research Poster. Thank you very much, Prof. Mudali, Mr. Zwane, and members of the examination panel—I am now ready for your questions.
+Slide 24 points to the supporting materials in the back of the signed dissertation: our fully updated 2021-to-2026 peer-reviewed reference list on pages 40 to 41, Appendix A with our exact software and seed manifest, Appendix B containing all 60 cells of raw benchmark numbers in Table B.1, and Appendix C with the Mininet emulation code. Beyond the dissertation itself, we also produced a 7-page IEEE conference paper targeting SATNAC 2026 and an official UNIZULU Research Poster.
+:::
+
+# Slide 25: Thank You! Questions Welcome
+
+- **Thank You! Questions Welcome from Prof. Mudali, Mr. Zwane & Panel.**
+- **Live Deployed Demonstration**:
+  - Explore our interactive SDN controller placement benchmark live at:
+  - **[https://ai-sdn-controller-placement.ai.studio/](https://ai-sdn-controller-placement.ai.studio/)**
+- **Candidate**: Thabang Nhlokoma Buthelezi (`230011908`) | **Department of Computer Science, University of Zululand (2026)**
+
+::: notes
+Thank you very much, Prof. Mudali, Mr. Zwane, and members of the examination panel, for your time and attention. If you would like to see the benchmark in action, we have also deployed a live interactive demonstration at ai-sdn-controller-placement.ai.studio. I am now happy to take any questions.
 :::
 """
 
@@ -524,10 +571,10 @@ def generate_unizulu_slide_backgrounds() -> dict[int, Path]:
             draw.rounded_rectangle([1365, 34, 1872, 248], radius=12, fill=NAVY_DARK, outline=GOLD, width=3)
             draw.text((1390, 52), "PRESENTATION ROADMAP", fill=GOLD_LIGHT, font=font_h2)
             draw.text((1390, 86), "• Front Matter & Abstract (Slides 1–2)", fill=CARD_WHITE, font=font_footer_reg)
-            draw.text((1390, 112), "• Ch. 1–2: Problem & Lit. (Slides 3–8)", fill=CARD_WHITE, font=font_footer_reg)
-            draw.text((1390, 138), "• Ch. 3: Design & Setup (Slides 9–12)", fill=CARD_WHITE, font=font_footer_reg)
-            draw.text((1390, 164), "• Ch. 4: Results & Guide (Slides 13–20)", fill=GOLD_LIGHT, font=font_footer)
-            draw.text((1390, 190), "• Ch. 5, Apps & SATNAC (Slides 21–22)", fill=GOLD_LIGHT, font=font_footer)
+            draw.text((1390, 112), "• Ch. 1–2: Problem & Lit. (Slides 3–9)", fill=CARD_WHITE, font=font_footer_reg)
+            draw.text((1390, 138), "• Ch. 3: Design & Setup (Slides 10–14)", fill=CARD_WHITE, font=font_footer_reg)
+            draw.text((1390, 164), "• Ch. 4: Results & Guide (Slides 15–22)", fill=GOLD_LIGHT, font=font_footer)
+            draw.text((1390, 190), "• Ch. 5, Apps & Q&A (Slides 23–25)", fill=GOLD_LIGHT, font=font_footer)
 
             draw.rounded_rectangle([72, 308, W - 72, 922], radius=16, fill=CARD_WHITE, outline=NAVY, width=3)
             draw.rounded_rectangle([82, 318, W - 82, 912], radius=12, fill=CARD_WHITE, outline=GOLD, width=2)
@@ -978,7 +1025,7 @@ def style_pptx_with_unizulu_backgrounds(pptx_path: Path, bg_paths: dict[int, Pat
                         for gf in root.xpath(".//*[local-name()='graphicFrame']"):
                             _style_table_frame(gf, 285000, 1880000, 8574000, 2500000, font_sz=1120)
                     else:
-                        # Pure full-width table (Slide 8)
+                        # Pure full-width table (Slide 9)
                         for sp in root.xpath(".//*[local-name()='sp']"):
                             ph_type = sp.xpath(".//*[local-name()='ph']/@type")
                             sp_pr = sp.find(f"{{{P_NS}}}spPr")
@@ -1259,7 +1306,7 @@ def render_pptx_visual_audit(pptx_path: Path):
 def build_printable_speaker_script():
     """Creates a clean, easy-to-read printable Speaker Script document (.docx and .pdf)."""
     lines = [
-        "# BSc Honours Viva Defense — Simplified Speaker Script (22 Slides)",
+        "# BSc Honours Viva Defense — Simplified Speaker Script (25 Slides)",
         "",
         "**Candidate:** Thabang Nhlokoma Buthelezi (230011908)  ",
         "**Supervisors:** Prof. Pragasen Mudali (UNIZULU) & Mr. Skhumbuzo Zwane (CSIR)  ",
