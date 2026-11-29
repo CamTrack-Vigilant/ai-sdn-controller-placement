@@ -205,3 +205,11 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Office lock files and LaTeX build artifacts
+.~*
+*.aux
+
+
+# Local AI Studio key file
+configs/ai_studio_key.txt

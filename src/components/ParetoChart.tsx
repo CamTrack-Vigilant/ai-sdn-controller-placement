@@ -1,42 +1,94 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AlgorithmResult } from '../types';
+import {
+  calculateParetoFrontier,
+  CompromiseWeights,
+  ParetoScope,
+  rankIdealPointCompromise,
+} from '../utils/sdnSolverEngine';
 
 interface ParetoChartProps {
   results: AlgorithmResult[];
   onSelectAlgorithm?: (algo: AlgorithmResult) => void;
   selectedAlgorithmId?: string;
+  topologyName?: string;
+  controllerBudget?: number;
+  seed?: number;
+  weights?: CompromiseWeights;
+  excludeRandomBaseline?: boolean;
+  onToggleExcludeRandom?: (next: boolean) => void;
 }
+
+const SHORT_NAME: Record<string, string> = {
+  greedy_k_center: 'Greedy k-Center',
+  genetic: 'Genetic (GA)',
+  bandit_rl: 'AP-DQN / RL',
+  kmeans: 'k-Means',
+  random: 'Random',
+};
 
 export const ParetoChart: React.FC<ParetoChartProps> = ({
   results,
   onSelectAlgorithm,
   selectedAlgorithmId,
+  topologyName = 'Active SDN Topology',
+  controllerBudget = 3,
+  seed = 42,
+  weights = { latency: 0.5, reliability: 0.3, runtime: 0.2 },
+  excludeRandomBaseline = true,
+  onToggleExcludeRandom,
 }) => {
   const [viewMode, setViewMode] = useState<'latency_reliability' | 'latency_runtime'>(
     'latency_reliability'
   );
+  const [frontierMode, setFrontierMode] = useState<'projection_2d' | 'tri_objective'>(
+    'projection_2d'
+  );
+  const [hoveredAlgo, setHoveredAlgo] = useState<string | null>(null);
 
-  if (results.length === 0) return null;
+  const activeScope: ParetoScope =
+    frontierMode === 'tri_objective'
+      ? 'tri_objective'
+      : viewMode === 'latency_reliability'
+      ? 'latency_reliability'
+      : 'latency_runtime';
 
-  const width = 720;
-  const height = 370;
-  const padding = { top: 42, right: 48, bottom: 54, left: 68 };
+  // Recompute Pareto frontier & Compromise Ranking dynamically for current view & weights
+  const liveResults = useMemo(() => {
+    const withFrontier = calculateParetoFrontier(
+      results,
+      activeScope,
+      excludeRandomBaseline
+    );
+    return rankIdealPointCompromise(withFrontier, weights);
+  }, [results, activeScope, excludeRandomBaseline, weights]);
+
+  if (liveResults.length === 0) return null;
+
+  const width = 760;
+  const height = 380;
+  const padding = { top: 44, right: 56, bottom: 56, left: 72 };
   const innerWidth = width - padding.left - padding.right;
   const innerHeight = height - padding.top - padding.bottom;
 
-  const latencies = results
+  const latencies = liveResults
     .map((r) => r.metrics.averageDistance)
     .filter((v) => Number.isFinite(v));
-  const minLat = Math.max(0, Math.min(...latencies) * 0.85);
-  const maxLat = Math.max(...latencies) * 1.15 || 10;
+  const rawMinLat = Math.min(...latencies);
+  const rawMaxLat = Math.max(...latencies);
+  const latSpan = Math.max(0.15, rawMaxLat - rawMinLat);
+  const minLat = Math.max(0, rawMinLat - latSpan * 0.18);
+  const maxLat = rawMaxLat + latSpan * 0.18;
 
-  const reliabilities = results.map((r) => r.metrics.controlPlaneReliability * 100);
-  const minRel = Math.max(0, Math.min(...reliabilities) * 0.95);
-  const maxRel = 100;
+  const reliabilities = liveResults.map((r) => r.metrics.controlPlaneReliability * 100);
+  const rawMinRel = Math.min(...reliabilities);
+  const rawMaxRel = Math.max(...reliabilities);
+  const minRel = Math.max(0, Math.min(95, rawMinRel - 3));
+  const maxRel = Math.min(100, Math.max(rawMaxRel + 1.5, 100));
 
-  const runtimes = results.map((r) => Math.max(0.01, r.metrics.runtimeMs));
+  const runtimes = liveResults.map((r) => Math.max(0.01, r.metrics.runtimeMs));
   const minRuntime = 0;
-  const maxRuntime = Math.max(...runtimes) * 1.2 || 100;
+  const maxRuntime = Math.max(...runtimes) * 1.16 || 100;
 
   const scaleX = (val: number) =>
     padding.left + ((val - minLat) / (maxLat - minLat || 1)) * innerWidth;
@@ -47,9 +99,11 @@ export const ParetoChart: React.FC<ParetoChartProps> = ({
     innerHeight -
     ((val - minRuntime) / (maxRuntime - minRuntime || 1)) * innerHeight;
 
-  const paretoPoints = results
+  const paretoPoints = liveResults
     .filter((r) => r.isParetoOptimal && Number.isFinite(r.metrics.averageDistance))
     .sort((a, b) => a.metrics.averageDistance - b.metrics.averageDistance);
+
+  const dominatedPoints = liveResults.filter((r) => !r.isParetoOptimal);
 
   const frontierPath = paretoPoints
     .map((p, idx) => {
@@ -62,40 +116,180 @@ export const ParetoChart: React.FC<ParetoChartProps> = ({
     })
     .join(' ');
 
+  // Live Telemetry Analytics for RQ2 & Operational Decision Guidance
+  const bestCompromise = liveResults[0]; // sorted by compromiseRank #1
+  const randomBaseline = liveResults.find((r) => r.algorithm === 'random');
+  const greedyRes = liveResults.find((r) => r.algorithm === 'greedy_k_center');
+  const lowestLatencyRes = [...liveResults].sort(
+    (a, b) => a.metrics.averageDistance - b.metrics.averageDistance
+  )[0];
+  const highestReliabilityRes = [...liveResults].sort(
+    (a, b) => b.metrics.controlPlaneReliability - a.metrics.controlPlaneReliability
+  )[0];
+
+  const randomLat = randomBaseline?.metrics.averageDistance ?? lowestLatencyRes.metrics.averageDistance;
+  const bestMetaLat = lowestLatencyRes.metrics.averageDistance;
+  const maxGainOverRandom = Math.max(0.001, randomLat - bestMetaLat);
+  const greedyGainOverRandom = Math.max(
+    0,
+    randomLat - (greedyRes?.metrics.averageDistance ?? bestMetaLat)
+  );
+  const greedyCapturePct = Math.min(
+    100,
+    Math.max(0, Math.round((greedyGainOverRandom / maxGainOverRandom) * 100))
+  );
+
+  const latencyDeltaVsGreedyMs = greedyRes
+    ? Math.max(0, greedyRes.metrics.averageDistance - lowestLatencyRes.metrics.averageDistance)
+    : 0;
+  const latencyDeltaVsGreedyPct = greedyRes
+    ? (latencyDeltaVsGreedyMs / Math.max(0.01, greedyRes.metrics.averageDistance)) * 100
+    : 0;
+  const complexityTaxOmega =
+    latencyDeltaVsGreedyPct > 0.05
+      ? (lowestLatencyRes.metrics.runtimeMs / latencyDeltaVsGreedyPct).toFixed(1)
+      : '0.0';
+
+  // Find specific dominating relationship for each dominated algorithm
+  const dominanceReasons = dominatedPoints.map((dom) => {
+    const dominator = liveResults.find((cand) => {
+      if (cand.algorithm === dom.algorithm) return false;
+      if (excludeRandomBaseline && cand.algorithm === 'random') return false;
+      const latOK = cand.metrics.averageDistance <= dom.metrics.averageDistance;
+      const relOK = cand.metrics.controlPlaneReliability >= dom.metrics.controlPlaneReliability;
+      const timeOK = cand.metrics.runtimeMs <= dom.metrics.runtimeMs;
+      if (activeScope === 'latency_reliability') {
+        return latOK && relOK && (cand.metrics.averageDistance < dom.metrics.averageDistance || cand.metrics.controlPlaneReliability > dom.metrics.controlPlaneReliability);
+      }
+      if (activeScope === 'latency_runtime') {
+        return latOK && timeOK && (cand.metrics.averageDistance < dom.metrics.averageDistance || cand.metrics.runtimeMs < dom.metrics.runtimeMs);
+      }
+      return latOK && relOK && timeOK;
+    });
+    return {
+      dominated: SHORT_NAME[dom.algorithm] || dom.algorithmName,
+      by: dominator
+        ? SHORT_NAME[dominator.algorithm] || dominator.algorithmName
+        : dom.algorithm === 'random'
+        ? 'Stochastic Floor (excluded)'
+        : 'Frontier Envelope',
+    };
+  });
+
+  const inspectedAlgo =
+    liveResults.find((r) => r.algorithm === (hoveredAlgo || selectedAlgorithmId)) ||
+    bestCompromise;
+
+  const wTotal = weights.latency + weights.reliability + weights.runtime || 1;
+  const dominantPriorityLabel =
+    weights.runtime >= 0.4
+      ? 'Sub-ms Online Control Priority'
+      : weights.reliability >= 0.45
+      ? 'N-1 Resilience-First Priority'
+      : weights.latency >= 0.6
+      ? 'Ultra-Low Latency WAN Priority'
+      : 'Balanced Tri-Objective Priority';
+
   return (
     <div className="bg-white border border-slate-200 rounded-lg p-6 flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-200">
         <div>
           <div className="text-xs text-[#0061AF] font-semibold mb-1">
-            Multi-Objective Combinatorial Optimization (MOCO) · Section 7 &amp; 8.5
+            Multi-Objective Combinatorial Optimization (MOCO) · {topologyName} (k ={' '}
+            {controllerBudget}, Seed = {seed})
           </div>
           <h3 className="font-bold text-slate-900 text-lg tracking-tight">
             Non-Dominated Pareto Frontier &amp; Ideal-Point Distance Analysis
           </h3>
         </div>
 
-        {/* Interactive Axis View Selector */}
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md border border-slate-200 text-xs">
-          <button
-            onClick={() => setViewMode('latency_reliability')}
-            className={`px-3 py-1.5 rounded font-medium transition-colors whitespace-nowrap shrink-0 ${
-              viewMode === 'latency_reliability'
-                ? 'bg-[#0061AF] text-white shadow-xs'
-                : 'text-slate-700 hover:text-slate-900'
+        {/* Interactive Axis View + Frontier Scope Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md border border-slate-200 text-xs">
+            <button
+              onClick={() => setViewMode('latency_reliability')}
+              className={`px-3 py-1.5 rounded font-medium transition-colors whitespace-nowrap shrink-0 ${
+                viewMode === 'latency_reliability'
+                  ? 'bg-[#0061AF] text-white shadow-xs'
+                  : 'text-slate-700 hover:text-slate-900'
+              }`}
+            >
+              Latency vs. N-1 Reliability
+            </button>
+            <button
+              onClick={() => setViewMode('latency_runtime')}
+              className={`px-3 py-1.5 rounded font-medium transition-colors whitespace-nowrap shrink-0 ${
+                viewMode === 'latency_runtime'
+                  ? 'bg-[#0061AF] text-white shadow-xs'
+                  : 'text-slate-700 hover:text-slate-900'
+              }`}
+            >
+              Latency vs. Computational Cost
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md border border-slate-200 text-xs">
+            <button
+              onClick={() => setFrontierMode('projection_2d')}
+              className={`px-2.5 py-1.5 rounded font-medium transition-colors whitespace-nowrap ${
+                frontierMode === 'projection_2d'
+                  ? 'bg-[#84383E] text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              2D Axis Frontier
+            </button>
+            <button
+              onClick={() => setFrontierMode('tri_objective')}
+              className={`px-2.5 py-1.5 rounded font-medium transition-colors whitespace-nowrap ${
+                frontierMode === 'tri_objective'
+                  ? 'bg-[#84383E] text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              3D Tri-Objective
+            </button>
+          </div>
+
+          {onToggleExcludeRandom && (
+            <button
+              onClick={() => onToggleExcludeRandom(!excludeRandomBaseline)}
+              className={`px-2.5 py-1.5 rounded border text-xs font-medium transition-colors whitespace-nowrap ${
+                excludeRandomBaseline
+                  ? 'bg-[#FAFBFD] border-slate-300 text-slate-700 hover:border-[#0061AF]'
+                  : 'bg-amber-50 border-amber-400 text-amber-900'
+              }`}
+              title="Toggle whether Random stochastic placement is evaluated as a candidate frontier point"
+            >
+              {excludeRandomBaseline ? 'Random = Reference Floor' : 'Random Included in Frontier'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Live Inspected Solver Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3 px-3.5 py-2 bg-[#F8FAFC] border border-slate-200 rounded-md text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-slate-500">Inspected Solver:</span>
+          <span className="font-bold text-[#0057A8]">
+            {inspectedAlgo.algorithmName}
+          </span>
+          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+            Rank #{inspectedAlgo.compromiseRank}
+          </span>
+          <span
+            className={`font-mono text-[11px] font-semibold ${
+              inspectedAlgo.isParetoOptimal ? 'text-emerald-700' : 'text-slate-500'
             }`}
           >
-            Latency vs. N-1 Reliability
-          </button>
-          <button
-            onClick={() => setViewMode('latency_runtime')}
-            className={`px-3 py-1.5 rounded font-medium transition-colors whitespace-nowrap shrink-0 ${
-              viewMode === 'latency_runtime'
-                ? 'bg-[#0061AF] text-white shadow-xs'
-                : 'text-slate-700 hover:text-slate-900'
-            }`}
-          >
-            Latency vs. Computational Cost
-          </button>
+            {inspectedAlgo.isParetoOptimal ? '● Pareto-Optimal' : '○ Dominated'}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[11px] text-slate-700">
+          <span>L̄: <strong>{inspectedAlgo.metrics.averageDistance.toFixed(3)} ms</strong></span>
+          <span>Rel: <strong>{(inspectedAlgo.metrics.controlPlaneReliability * 100).toFixed(2)}%</strong></span>
+          <span>Runtime: <strong>{inspectedAlgo.metrics.runtimeMs.toFixed(3)} ms</strong></span>
+          <span>D_ideal: <strong className="text-[#84383E]">{inspectedAlgo.idealPointDistance?.toFixed(4)}</strong></span>
         </div>
       </div>
 
@@ -216,6 +410,27 @@ export const ParetoChart: React.FC<ParetoChartProps> = ({
                 </text>
               ))}
 
+          {/* Ideal Vector Line to Compromise Rank #1 */}
+          {bestCompromise && (
+            <line
+              x1={scaleX(rawMinLat)}
+              y1={
+                viewMode === 'latency_reliability'
+                  ? scaleYRel(rawMaxRel)
+                  : scaleYRuntime(Math.min(...runtimes))
+              }
+              x2={scaleX(bestCompromise.metrics.averageDistance)}
+              y2={
+                viewMode === 'latency_reliability'
+                  ? scaleYRel(bestCompromise.metrics.controlPlaneReliability * 100)
+                  : scaleYRuntime(bestCompromise.metrics.runtimeMs)
+              }
+              stroke="#D97706"
+              strokeWidth="1.5"
+              strokeDasharray="2 3"
+            />
+          )}
+
           {/* Pareto Frontier Curve */}
           {paretoPoints.length > 1 && (
             <path
@@ -227,26 +442,32 @@ export const ParetoChart: React.FC<ParetoChartProps> = ({
             />
           )}
 
-          {/* Ideal Point Reference (L_min, R_max) */}
-          {viewMode === 'latency_reliability' && (
-            <g transform={`translate(${scaleX(minLat)}, ${scaleYRel(maxRel)})`}>
-              <circle r="7" fill="#FFF200" stroke="#231F20" strokeWidth="1.5" />
-              <circle r="2.5" fill="#231F20" />
-              <text
-                x="11"
-                y="4"
-                fill="#0F172A"
-                fontSize="10.5"
-                fontWeight="700"
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                Ideal Anchor (L_min, R_max)
-              </text>
-            </g>
-          )}
+          {/* Utopia Ideal Anchor */}
+          <g
+            transform={`translate(${scaleX(rawMinLat)}, ${
+              viewMode === 'latency_reliability'
+                ? scaleYRel(rawMaxRel)
+                : scaleYRuntime(Math.min(...runtimes))
+            })`}
+          >
+            <circle r="7" fill="#FFF200" stroke="#231F20" strokeWidth="1.5" />
+            <circle r="2.5" fill="#231F20" />
+            <text
+              x="11"
+              y="4"
+              fill="#0F172A"
+              fontSize="10"
+              fontWeight="700"
+              fontFamily="IBM Plex Mono, monospace"
+            >
+              {viewMode === 'latency_reliability'
+                ? `Ideal (${rawMinLat.toFixed(2)}ms, ${rawMaxRel.toFixed(1)}%)`
+                : `Ideal (${rawMinLat.toFixed(2)}ms, ${Math.min(...runtimes).toFixed(2)}ms)`}
+            </text>
+          </g>
 
           {/* Algorithm Data Points */}
-          {results.map((res) => {
+          {liveResults.map((res, idx) => {
             const x = scaleX(res.metrics.averageDistance);
             const y =
               viewMode === 'latency_reliability'
@@ -254,21 +475,37 @@ export const ParetoChart: React.FC<ParetoChartProps> = ({
                 : scaleYRuntime(res.metrics.runtimeMs);
 
             const isSelected = selectedAlgorithmId === res.algorithm;
+            const isHovered = hoveredAlgo === res.algorithm;
             const isPareto = res.isParetoOptimal;
 
             const pointColor = isPareto
-              ? '#0061AF' // UNIZULU Blue for Pareto-Optimal
+              ? '#0061AF'
               : res.algorithm === 'bandit_rl'
-              ? '#844349' // UNIZULU Burgundy
+              ? '#844349'
               : '#64748B';
+
+            // Stagger vertically when algorithms share nearly identical (x, y) coordinates
+            const closePeers = liveResults.filter(
+              (other, oIdx) =>
+                oIdx < idx &&
+                Math.abs(scaleX(other.metrics.averageDistance) - x) < 42 &&
+                Math.abs(
+                  (viewMode === 'latency_reliability'
+                    ? scaleYRel(other.metrics.controlPlaneReliability * 100)
+                    : scaleYRuntime(other.metrics.runtimeMs)) - y
+                ) < 18
+            ).length;
+            const labelOffsetY = -13 - closePeers * 13;
 
             return (
               <g
                 key={res.algorithm}
                 className="cursor-pointer"
+                onMouseEnter={() => setHoveredAlgo(res.algorithm)}
+                onMouseLeave={() => setHoveredAlgo(null)}
                 onClick={() => onSelectAlgorithm?.(res)}
               >
-                {isSelected && (
+                {(isSelected || isHovered) && (
                   <circle
                     cx={x}
                     cy={y}
@@ -306,21 +543,14 @@ export const ParetoChart: React.FC<ParetoChartProps> = ({
 
                 <text
                   x={x}
-                  y={y - 13}
+                  y={y + labelOffsetY}
                   textAnchor="middle"
                   fill={isPareto ? '#004987' : '#334155'}
                   fontSize="11"
                   fontWeight={isPareto ? '700' : '600'}
                 >
-                  {res.algorithm === 'greedy_k_center'
-                    ? 'Greedy k-Center'
-                    : res.algorithm === 'genetic'
-                    ? 'Genetic (GA)'
-                    : res.algorithm === 'bandit_rl'
-                    ? 'AP-DQN / RL'
-                    : res.algorithm === 'kmeans'
-                    ? 'k-Means'
-                    : 'Random'}
+                  {SHORT_NAME[res.algorithm] || res.algorithmName}
+                  {res.compromiseRank === 1 ? ' ★#1' : ''}
                 </text>
               </g>
             );
@@ -328,24 +558,83 @@ export const ParetoChart: React.FC<ParetoChartProps> = ({
         </svg>
       </div>
 
-      {/* Analytical Decision Interpretation */}
+      {/* Live Dynamically Computed RQ2 & Operational Decision Verdict */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6 pt-5 border-t border-slate-200 text-xs">
-        <div>
-          <h4 className="font-bold text-slate-900 mb-1">
-            Non-Dominated Pareto Set Identification (RQ2)
-          </h4>
-          <p className="text-slate-600 leading-relaxed">
-            Solutions connected along the dashed UNIZULU Blue frontier ({paretoPoints.map((p) => p.algorithmName.split(' ')[0]).join(', ')}) are Pareto-optimal: no competing algorithm improves latency without degrading control-plane survivability or increasing computational runtime cost.
+        <div className="bg-[#FAFBFD] border border-slate-200 rounded-md p-4">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <h4 className="font-bold text-slate-900">
+              Non-Dominated Pareto Set Identification (RQ2)
+            </h4>
+            <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-[#EBF4FC] text-[#0057A8]">
+              {paretoPoints.length} / {liveResults.length} Optimal
+            </span>
+          </div>
+          <p className="text-slate-700 leading-relaxed">
+            On <strong>{topologyName}</strong> (<em>k = {controllerBudget}</em>, Seed{' '}
+            {seed}) under the{' '}
+            <strong>
+              {activeScope === 'latency_reliability'
+                ? '2D Latency × N-1 Survivability'
+                : activeScope === 'latency_runtime'
+                ? '2D Latency × Runtime'
+                : '3D Tri-Objective'}
+            </strong>{' '}
+            criterion, the non-dominated frontier consists of{' '}
+            <strong className="text-[#0057A8]">
+              {paretoPoints.map((p) => SHORT_NAME[p.algorithm] || p.algorithmName).join(', ')}
+            </strong>
+            .
           </p>
+          {dominanceReasons.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-slate-200/80 text-[11px] text-slate-600 font-mono">
+              Dominated:{' '}
+              {dominanceReasons
+                .map((d) => `${d.dominated} (by ${d.by})`)
+                .join(' · ')}
+            </div>
+          )}
         </div>
 
-        <div>
-          <h4 className="font-bold text-[#844349] mb-1">
-            Operational Decision Guidance (UNIZULU CS Benchmark Verdict)
-          </h4>
-          <p className="text-slate-600 leading-relaxed">
-            For rapid online failover and dynamic topology reconfiguration, <strong>Greedy k-Center</strong> achieves sub-millisecond execution (&lt;0.5 ms) while capturing 80–88% of meta-heuristic latency gains. For static offline WAN planning, <strong>Genetic Algorithm</strong> and <strong>AP-DQN</strong> minimize steady-state propagation delay.
+        <div className="bg-[#FAFBFD] border border-slate-200 rounded-md p-4">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <h4 className="font-bold text-[#84383E]">
+              Live Scenario Operational Verdict ({dominantPriorityLabel})
+            </h4>
+            <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 border border-amber-300 text-[#84383E]">
+              w = {Math.round((weights.latency / wTotal) * 100)}/
+              {Math.round((weights.reliability / wTotal) * 100)}/
+              {Math.round((weights.runtime / wTotal) * 100)}
+            </span>
+          </div>
+          <p className="text-slate-700 leading-relaxed">
+            <strong>#1 Compromise Winner:</strong>{' '}
+            <span className="text-[#0057A8] font-bold">
+              {bestCompromise.algorithmName}
+            </span>{' '}
+            (L̄ = {bestCompromise.metrics.averageDistance.toFixed(2)} ms, Rel ={' '}
+            {(bestCompromise.metrics.controlPlaneReliability * 100).toFixed(1)}%, T ={' '}
+            {bestCompromise.metrics.runtimeMs.toFixed(2)} ms).{' '}
+            {greedyRes && (
+              <>
+                <strong>Greedy k-Center</strong> executes in{' '}
+                <strong>{greedyRes.metrics.runtimeMs.toFixed(3)} ms</strong> and captures{' '}
+                <strong className="text-emerald-700">{greedyCapturePct}%</strong> of
+                the latency reduction achieved by{' '}
+                <strong>{SHORT_NAME[lowestLatencyRes.algorithm]}</strong>.
+              </>
+            )}
           </p>
+          <div className="mt-2 pt-2 border-t border-slate-200/80 text-[11px] text-slate-600 font-mono flex flex-wrap justify-between gap-2">
+            <span>
+              Lowest Latency: {SHORT_NAME[lowestLatencyRes.algorithm]} (
+              {lowestLatencyRes.metrics.averageDistance.toFixed(2)} ms)
+            </span>
+            <span>
+              Peak N-1 Rel: {SHORT_NAME[highestReliabilityRes.algorithm]} (
+              {(highestReliabilityRes.metrics.controlPlaneReliability * 100).toFixed(1)}%)
+            </span>
+            <span>Complexity Tax ω: {complexityTaxOmega} ms/%</span>
+          </div>
         </div>
       </div>
     </div>

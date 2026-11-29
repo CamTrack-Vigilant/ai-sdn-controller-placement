@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   TopologyFamily,
   AlgorithmType,
@@ -12,6 +12,7 @@ import {
   generateBarabasiAlbertTopology,
   generateWaxmanTopology,
   generateMultiSiteMeshTopology,
+  computeAllPairsShortestPaths,
   runRandomPlacement,
   runGreedyKCenterPlacement,
   runKMeansPlacement,
@@ -20,7 +21,9 @@ import {
   calculateParetoFrontier,
   rankIdealPointCompromise,
   evaluatePlacement,
-} from './lib/graphAlgorithms';
+  runMultiBudgetOptimizationSweep,
+  CompromiseWeights,
+} from './utils/sdnSolverEngine';
 import { TopologyView } from './components/TopologyView';
 import { AlgorithmScorecard } from './components/AlgorithmScorecard';
 import { ParetoChart } from './components/ParetoChart';
@@ -29,7 +32,7 @@ import { HypothesisDashboard } from './components/HypothesisDashboard';
 import { UnizuluCrestSvg } from './components/UnizuluLogo';
 import { UnizuluHeroBanner } from './components/UnizuluOfficialWave';
 import { UnizuluSlideDeck } from './components/UnizuluSlideDeck';
-import { RotateCcw, Download } from 'lucide-react';
+import { RotateCcw, Download, Sparkles, CheckCircle2 } from 'lucide-react';
 
 export const App: React.FC = () => {
   // Primary View Navigation
@@ -55,15 +58,16 @@ export const App: React.FC = () => {
   const [rlLatencyWeight] = useState<number>(1.0);
   const [rlReliabilityWeight] = useState<number>(0.25);
 
-  // Interactive Fault Injection State
+  // Interactive Fault Injection & Multi-Objective Weight State
   const [failedEdges, setFailedEdges] = useState<Set<string>>(new Set());
   const [failedControllers, setFailedControllers] = useState<Set<string>>(new Set());
-
-  // Evaluated Benchmark Results Map
-  const [resultsMap, setResultsMap] = useState<Map<AlgorithmType, AlgorithmResult>>(
-    new Map()
-  );
-  const [isRunningAll, setIsRunningAll] = useState<boolean>(false);
+  const [showKneeSweepPanel, setShowKneeSweepPanel] = useState<boolean>(true);
+  const [compromiseWeights, setCompromiseWeights] = useState<CompromiseWeights>({
+    latency: 0.5,
+    reliability: 0.3,
+    runtime: 0.2,
+  });
+  const [excludeRandomBaseline, setExcludeRandomBaseline] = useState<boolean>(true);
 
   // 1. Construct Active Network Graph
   const graph: NetworkGraph = useMemo(() => {
@@ -91,73 +95,89 @@ export const App: React.FC = () => {
 
   const effectiveBudget = Math.min(controllerBudget, graph.nodes.length);
 
-  // 2. Execute Single Placement Solver
-  const computeAlgorithm = (
-    algo: AlgorithmType,
-    currentGraph: NetworkGraph
-  ): AlgorithmResult => {
-    switch (algo) {
-      case 'random':
-        return runRandomPlacement(currentGraph, effectiveBudget, seed);
-      case 'greedy_k_center':
-        return runGreedyKCenterPlacement(currentGraph, effectiveBudget);
-      case 'kmeans':
-        return runKMeansPlacement(currentGraph, effectiveBudget, seed);
-      case 'genetic':
-        return runGeneticAlgorithmPlacement(currentGraph, effectiveBudget, {
+  // 2. Synchronous Cached 5-Algorithm Comparative Suite (Zero-Flicker 60fps Memoization)
+  const resultsMap: Map<AlgorithmType, AlgorithmResult> = useMemo(() => {
+    const sharedDist = computeAllPairsShortestPaths(graph);
+
+    const candidates: AlgorithmResult[] = [
+      runRandomPlacement(graph, effectiveBudget, seed, sharedDist),
+      runGreedyKCenterPlacement(graph, effectiveBudget, sharedDist),
+      runKMeansPlacement(graph, effectiveBudget, seed, sharedDist),
+      runGeneticAlgorithmPlacement(
+        graph,
+        effectiveBudget,
+        {
           generations: gaGenerations,
           populationSize: gaPopulation,
           seed,
-        });
-      case 'bandit_rl':
-        return runBanditRlPlacement(currentGraph, effectiveBudget, {
+        },
+        sharedDist
+      ),
+      runBanditRlPlacement(
+        graph,
+        effectiveBudget,
+        {
           episodes: rlEpisodes,
           latencyWeight: rlLatencyWeight,
           reliabilityWeight: rlReliabilityWeight,
           seed,
-        });
+        },
+        sharedDist
+      ),
+    ];
+
+    const paretoSet = calculateParetoFrontier(
+      candidates,
+      'tri_objective',
+      excludeRandomBaseline
+    );
+    const ranked = rankIdealPointCompromise(paretoSet, compromiseWeights);
+
+    const finalMap = new Map<AlgorithmType, AlgorithmResult>();
+    for (const r of ranked) {
+      finalMap.set(r.algorithm, r);
     }
-  };
+    return finalMap;
+  }, [
+    graph,
+    effectiveBudget,
+    seed,
+    gaGenerations,
+    gaPopulation,
+    rlEpisodes,
+    rlLatencyWeight,
+    rlReliabilityWeight,
+    excludeRandomBaseline,
+    compromiseWeights,
+  ]);
 
-  // 3. Execute Full 5-Algorithm Comparative Suite
-  const runAllSolvers = () => {
-    setIsRunningAll(true);
-    setTimeout(() => {
-      const algos: AlgorithmType[] = [
-        'random',
-        'greedy_k_center',
-        'kmeans',
-        'genetic',
-        'bandit_rl',
-      ];
-      const newMap = new Map<AlgorithmType, AlgorithmResult>();
+  // 3. Global Multi-Budget Knee-Point Recommendation Sweep (k = 1..6)
+  const globalOptimization = useMemo(() => {
+    return runMultiBudgetOptimizationSweep(graph, {
+      seed,
+      gaGenerations,
+      gaPopulation,
+      rlEpisodes,
+    });
+  }, [graph, seed, gaGenerations, gaPopulation, rlEpisodes]);
 
-      for (const a of algos) {
-        newMap.set(a, computeAlgorithm(a, graph));
-      }
-
-      const allResults = Array.from(newMap.values());
-      const paretoSet = calculateParetoFrontier(allResults);
-      const ranked = rankIdealPointCompromise(paretoSet);
-
-      const finalMap = new Map<AlgorithmType, AlgorithmResult>();
-      for (const r of ranked) {
-        finalMap.set(r.algorithm, r);
-      }
-
-      setResultsMap(finalMap);
-      setIsRunningAll(false);
-    }, 30);
-  };
-
-  useEffect(() => {
-    runAllSolvers();
+  const handleApplyGlobalOptimal = () => {
+    setControllerBudget(globalOptimization.recommendedBudgetK);
+    setActiveAlgorithm(globalOptimization.recommendedAlgorithm);
     setFailedEdges(new Set());
     setFailedControllers(new Set());
-  }, [selectedTopologyFamily, nodeScale, controllerBudget, seed, gaGenerations, rlEpisodes]);
+    setShowKneeSweepPanel(true);
+  };
+
+  const handleSelectTopology = (family: TopologyFamily) => {
+    setSelectedTopologyFamily(family);
+    setFailedEdges(new Set());
+    setFailedControllers(new Set());
+  };
 
   const activeResult =
-    resultsMap.get(activeAlgorithm) || computeAlgorithm(activeAlgorithm, graph);
+    resultsMap.get(activeAlgorithm) ||
+    runGreedyKCenterPlacement(graph, effectiveBudget);
   const baselineResult = resultsMap.get('random');
 
   // Re-evaluate metrics live under injected link/controller failures
@@ -399,7 +419,7 @@ export const App: React.FC = () => {
                     id="select-topology"
                     value={selectedTopologyFamily}
                     onChange={(e) =>
-                      setSelectedTopologyFamily(e.target.value as TopologyFamily)
+                      handleSelectTopology(e.target.value as TopologyFamily)
                     }
                     className="w-full bg-[#F8FAFC] border border-slate-300 rounded-md px-3 py-2 text-slate-900 font-medium focus:outline-none focus:border-[#0057A8]"
                   >
@@ -529,16 +549,14 @@ export const App: React.FC = () => {
                   </select>
                   <div className="flex items-center justify-between mt-1.5">
                     <button
-                      onClick={runAllSolvers}
-                      disabled={isRunningAll}
+                      onClick={handleApplyGlobalOptimal}
                       className="text-[11px] text-[#0057A8] hover:text-[#004488] font-semibold flex items-center gap-1 whitespace-nowrap"
                     >
-                      <RotateCcw
-                        className={`w-3 h-3 ${isRunningAll ? 'animate-spin' : ''}`}
-                      />
-                      Re-compute Trial (Seed {seed})
+                      <Sparkles className="w-3 h-3" />
+                      Auto-Optimize (k*={globalOptimization.recommendedBudgetK})
                     </button>
                     <div className="flex items-center gap-1 font-mono text-[11px]">
+                      <span className="text-slate-400 mr-0.5">Seed:</span>
                       {[42, 142, 242].map((sVal) => (
                         <button
                           key={sVal}
@@ -595,11 +613,107 @@ export const App: React.FC = () => {
                   />
                 </div>
 
-                <div className="flex items-center justify-end text-slate-500 font-mono text-[11px] tabular-nums">
-                  Composite Reward: R = -(1.0 · Latency) + (0.25 · Reliability)
+                <div className="flex items-center justify-end gap-3 text-slate-500 font-mono text-[11px] tabular-nums">
+                  <button
+                    onClick={() => setShowKneeSweepPanel((p) => !p)}
+                    className="text-[#84383E] hover:underline font-sans font-semibold"
+                  >
+                    {showKneeSweepPanel
+                      ? 'Hide Knee-Point Sweep'
+                      : 'Show Knee-Point Sweep (k=1..6)'}
+                  </button>
                 </div>
               </div>
             </section>
+
+            {/* Global Multi-Budget Knee-Point Optimization Sweep (k = 1..6) */}
+            {showKneeSweepPanel && (
+              <section
+                aria-label="Global Multi-Budget Knee-Point Recommendation"
+                className="bg-white border border-slate-200 border-l-4 border-l-[#84383E] rounded-lg p-5"
+              >
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-100">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-[#84383E] font-semibold">
+                      Automated Multi-Objective Decision Synthesis · {graph.name}
+                    </div>
+                    <h3 className="text-sm font-bold text-slate-900 mt-0.5">
+                      Recommended Knee-Point Configuration: k* ={' '}
+                      {globalOptimization.recommendedBudgetK} Controllers ·{' '}
+                      {globalOptimization.recommendedAlgorithmName}
+                    </h3>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="px-3 py-1.5 rounded bg-[#F8FAFC] border border-slate-200 text-xs font-mono tabular-nums">
+                      <span className="text-slate-500">Latency Gain vs Random: </span>
+                      <strong className="text-emerald-700">
+                        -{globalOptimization.latencyGainOverRandomPct}%
+                      </strong>
+                    </div>
+                    <div className="px-3 py-1.5 rounded bg-[#F8FAFC] border border-slate-200 text-xs font-mono tabular-nums">
+                      <span className="text-slate-500">Complexity Tax (ω): </span>
+                      <strong className="text-[#84383E]">
+                        {globalOptimization.complexityTaxOmega} ms/%
+                      </strong>
+                    </div>
+                    <div className="px-3 py-1.5 rounded bg-[#F8FAFC] border border-slate-200 text-xs font-mono tabular-nums">
+                      <span className="text-slate-500">Break-Even Horizon (T*): </span>
+                      <strong className="text-[#0057A8]">
+                        {globalOptimization.breakEvenHorizonEvents} events
+                      </strong>
+                    </div>
+                    <button
+                      onClick={handleApplyGlobalOptimal}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[#84383E] hover:bg-[#6d2d32] text-white rounded-md transition-colors"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Apply Optimal (k*={globalOptimization.recommendedBudgetK})
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                  {globalOptimization.sweepRows.map((row) => {
+                    const isRecommended =
+                      row.k === globalOptimization.recommendedBudgetK;
+                    const isCurrentK = row.k === effectiveBudget;
+                    return (
+                      <button
+                        key={row.k}
+                        onClick={() => {
+                          setControllerBudget(row.k);
+                          setActiveAlgorithm(row.bestAlgorithm);
+                        }}
+                        className={`p-3 rounded-md border text-left transition-colors ${
+                          isCurrentK
+                            ? 'bg-[#EBF4FC] border-[#0057A8]'
+                            : isRecommended
+                            ? 'bg-amber-50/50 border-[#84383E]'
+                            : 'bg-[#FAFBFD] border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between font-mono mb-1">
+                          <span className="font-bold text-slate-900">k = {row.k}</span>
+                          {isRecommended && (
+                            <span className="text-[10px] font-semibold text-[#84383E]">
+                              ★ Knee k*
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] font-semibold text-[#0057A8] truncate">
+                          {row.bestAlgorithmName}
+                        </div>
+                        <div className="mt-1.5 pt-1.5 border-t border-slate-200/70 font-mono text-[11px] text-slate-600 flex justify-between tabular-nums">
+                          <span>{row.avgLatencyMs.toFixed(2)} ms</span>
+                          <span className="text-emerald-700">{row.reliabilityPct}%</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Multi-Objective Telemetry Scorecard */}
             <AlgorithmScorecard
@@ -709,9 +823,142 @@ export const App: React.FC = () => {
         {/* TAB 2: PARETO FRONTIER */}
         {activeTab === 'pareto' && (
           <div className="space-y-6">
+            {/* Live Interactive Scenario & Objective Weight Controls for Pareto Frontier */}
+            <section
+              aria-label="Pareto Scenario and Objective Weight Controls"
+              className="bg-white border border-slate-200 border-t-2 border-t-[#0057A8] rounded-lg p-5"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 text-xs">
+                <div>
+                  <label
+                    htmlFor="pareto-topology"
+                    className="block text-slate-700 font-semibold mb-1.5"
+                  >
+                    Topology Scenario
+                  </label>
+                  <select
+                    id="pareto-topology"
+                    value={selectedTopologyFamily}
+                    onChange={(e) =>
+                      handleSelectTopology(e.target.value as TopologyFamily)
+                    }
+                    className="w-full bg-[#F8FAFC] border border-slate-300 rounded-md px-3 py-2 text-slate-900 font-medium focus:outline-none focus:border-[#0057A8]"
+                  >
+                    <option value="internet2">Internet2 Backbone (11 Nodes)</option>
+                    <option value="att_mpls">AT&amp;T MPLS Backbone (21 Nodes)</option>
+                    <option value="unizulu_wan">UNIZULU SANReN KZN (12 Nodes)</option>
+                    <option value="barabasi_albert">Barabási-Albert Scale-Free</option>
+                    <option value="waxman">Waxman Geographic Backbone</option>
+                    <option value="multi_site_mesh">Multi-Site Ring &amp; Mesh</option>
+                  </select>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="pareto-budget"
+                      className="text-slate-700 font-semibold"
+                    >
+                      Controllers (k)
+                    </label>
+                    <span className="font-mono font-bold text-[#0057A8] tabular-nums">
+                      k = {effectiveBudget}
+                    </span>
+                  </div>
+                  <input
+                    id="pareto-budget"
+                    type="range"
+                    min="1"
+                    max={Math.min(8, graph.nodes.length)}
+                    value={effectiveBudget}
+                    onChange={(e) => setControllerBudget(parseInt(e.target.value, 10))}
+                    className="w-full accent-[#0057A8] cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10.5px] text-slate-500 mt-1 font-mono">
+                    <span>Scale: N={graph.nodes.length}</span>
+                    {(selectedTopologyFamily === 'barabasi_albert' ||
+                      selectedTopologyFamily === 'waxman' ||
+                      selectedTopologyFamily === 'multi_site_mesh') && (
+                      <span className="flex gap-1">
+                        {[20, 50, 100].map((n) => (
+                          <button
+                            key={n}
+                            onClick={() => setNodeScale(n)}
+                            className={`px-1 rounded ${
+                              nodeScale === n
+                                ? 'bg-[#0057A8] text-white'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="md:col-span-1 lg:col-span-2">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-slate-700 font-semibold">
+                      Ideal-Point Decision Weights (wL / wR / wT)
+                    </span>
+                    <span className="font-mono text-[11px] text-[#84383E] font-semibold">
+                      {Math.round(compromiseWeights.latency * 100)} /{' '}
+                      {Math.round(compromiseWeights.reliability * 100)} /{' '}
+                      {Math.round(compromiseWeights.runtime * 100)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {[
+                      {
+                        label: 'Balanced (50/30/20)',
+                        w: { latency: 0.5, reliability: 0.3, runtime: 0.2 },
+                      },
+                      {
+                        label: 'Low Latency (70/20/10)',
+                        w: { latency: 0.7, reliability: 0.2, runtime: 0.1 },
+                      },
+                      {
+                        label: 'Resilience (25/65/10)',
+                        w: { latency: 0.25, reliability: 0.65, runtime: 0.1 },
+                      },
+                      {
+                        label: 'Fast Failover (30/20/50)',
+                        w: { latency: 0.3, reliability: 0.2, runtime: 0.5 },
+                      },
+                    ].map((preset) => {
+                      const active =
+                        Math.abs(compromiseWeights.latency - preset.w.latency) < 0.01 &&
+                        Math.abs(compromiseWeights.reliability - preset.w.reliability) < 0.01;
+                      return (
+                        <button
+                          key={preset.label}
+                          onClick={() => setCompromiseWeights(preset.w)}
+                          className={`px-2 py-1.5 rounded border text-[11px] font-medium transition-colors ${
+                            active
+                              ? 'bg-[#0057A8] text-white border-[#0057A8]'
+                              : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-[#0057A8]'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <ParetoChart
               results={Array.from(resultsMap.values())}
               selectedAlgorithmId={activeAlgorithm}
+              topologyName={graph.name}
+              controllerBudget={effectiveBudget}
+              seed={seed}
+              weights={compromiseWeights}
+              excludeRandomBaseline={excludeRandomBaseline}
+              onToggleExcludeRandom={setExcludeRandomBaseline}
               onSelectAlgorithm={(algo) => {
                 setActiveAlgorithm(algo.algorithm);
                 setActiveTab('lab');
@@ -720,13 +967,24 @@ export const App: React.FC = () => {
 
             {/* Scenario Multi-Objective Comparative Ledger */}
             <div className="bg-white border border-slate-200 rounded-lg p-6">
-              <div className="pb-4 mb-4 border-b border-slate-200">
-                <div className="text-xs text-[#84383E] font-semibold mb-1">
-                  Active Scenario: {graph.name} · k = {effectiveBudget} · Seed = {seed}
+              <div className="pb-4 mb-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs text-[#84383E] font-semibold mb-1">
+                    Active Scenario: {graph.name} · k = {effectiveBudget} · Seed = {seed}
+                  </div>
+                  <h3 className="font-bold text-slate-900 text-base">
+                    Multi-Objective Performance &amp; Compromise Ranking Table
+                  </h3>
                 </div>
-                <h3 className="font-bold text-slate-900 text-base">
-                  Multi-Objective Performance &amp; Compromise Ranking Table
-                </h3>
+                <button
+                  onClick={() => {
+                    setSeed((s) => (s === 42 ? 142 : s === 142 ? 242 : 42));
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0057A8] bg-[#EBF4FC] hover:bg-blue-100 rounded-md transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Cycle Seed ({seed})
+                </button>
               </div>
 
               <div className="overflow-x-auto border border-slate-200 rounded-md">
@@ -826,7 +1084,7 @@ export const App: React.FC = () => {
             <span>Thabang Nhlokoma Buthelezi (230011908)</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-slate-500">
-            <span>Supervised by Prof. P. Mudali &amp; Dr. S. Zwane</span>
+            <span>Supervised by Prof. P. Mudali &amp; Mr. S. Zwane</span>
             <span aria-hidden="true">·</span>
             <span className="italic text-[#84383E] font-medium">
               A Node for African Thought · Diligentia Cresco
