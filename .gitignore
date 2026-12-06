@@ -210,6 +210,9 @@ __marimo__/
 .~*
 *.aux
 
+# Local virtualenvs and Node dependencies
+venv310/
+node_modules/
 
 # Local AI Studio key file
 configs/ai_studio_key.txt
