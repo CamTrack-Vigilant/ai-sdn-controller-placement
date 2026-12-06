@@ -6,7 +6,7 @@
 **Supervisors:** Prof. Pragasen Mudali (UNIZULU) and Mr. Skhumbuzo Zwane (CSIR / UNIZULU)  
 **Dissertation Title:** *Decision-Grade Multi-Objective Benchmarking of AI and Heuristic Controller Placement in Multi-Site Software Defined Networks*  
 **Companion Conference Paper:** IEEE / SATNAC 2026 Full Paper Submission  
-**Generated & Verified via Closed-Loop Audit:** Local Antigravity Agent $\leftrightarrow$ Google AI Studio Cloud Agent (`gemini-4-argon`, Turn 9)
+**Generated & Verified via Closed-Loop Audit:** Local Antigravity Agent $\leftrightarrow$ Google AI Studio Cloud Agent (`gemini-4-argon` — migrating to `gemini-4-carbon` on 2026-12-15, Turn 9)
 
 ---
 
