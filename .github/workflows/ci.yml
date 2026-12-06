@@ -48,4 +48,4 @@ jobs:
           pip install pytest networkx numpy pandas matplotlib PyYAML psutil scikit-learn
 
       - name: Run unit test suite
-        run: pytest -v tests/
+        run: python -m pytest -v tests/
