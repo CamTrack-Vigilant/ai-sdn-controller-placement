@@ -230,6 +230,53 @@ def save_loop_state(state: Dict[str, Any]) -> None:
     STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
 
+DEFAULT_MODEL_FALLBACKS = (
+    "gemini-4-carbon",
+    "gemini-4-hydrogen",
+    "gemini-3.5-flash-lite",
+)
+
+
+def resolve_candidate_models(
+    preferred_model: Optional[str] = None,
+    env_file: Path = ENV_FILE,
+) -> List[str]:
+    """Resolve ordered, deduplicated Gemini candidate models.
+
+    Priority:
+      1. Explicit `preferred_model` (`--model` CLI override)
+      2. Process environment `AI_STUDIO_MODEL`
+      3. `.env` `AI_STUDIO_MODEL=` entry
+      4. Active non-deprecated defaults (`DEFAULT_MODEL_FALLBACKS`)
+    """
+    candidates: List[str] = []
+
+    if preferred_model and preferred_model.strip():
+        candidates.append(preferred_model.strip())
+        return candidates
+
+    env_override = os.environ.get("AI_STUDIO_MODEL", "").strip()
+    if env_override:
+        candidates.append(env_override)
+
+    if env_file.exists():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line.startswith("AI_STUDIO_MODEL="):
+                val = line.split("=", 1)[1].strip().strip('"').strip("'")
+                if val:
+                    candidates.append(val)
+                    break
+
+    candidates.extend(DEFAULT_MODEL_FALLBACKS)
+
+    deduped: List[str] = []
+    for model in candidates:
+        if model and model not in deduped:
+            deduped.append(model)
+    return deduped
+
+
 def call_ai_studio(
     api_key: str,
     prompt: str,
@@ -238,27 +285,9 @@ def call_ai_studio(
     preferred_model: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Send a turn to Google AI Studio with full conversation history."""
-    env_model = None
-    if ENV_FILE.exists():
-        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line.startswith("AI_STUDIO_MODEL="):
-                env_model = line.split("=", 1)[1].strip().strip('"').strip("'")
-
-    candidate_models = (
-        [preferred_model]
-        if preferred_model
-        else [
-            m
-            for m in [
-                env_model,
-                "gemini-4-argon",
-                "gemini-3.8-flash",
-                "gemini-3.5-flash",
-                "gemini-2.5-flash",
-            ]
-            if m
-        ]
+    candidate_models = resolve_candidate_models(
+        preferred_model=preferred_model,
+        env_file=ENV_FILE,
     )
 
     contents: List[Dict[str, Any]] = []
